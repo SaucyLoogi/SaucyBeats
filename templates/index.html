@@ -1,0 +1,211 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>SaucyBeats</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta charset="UTF-8">
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.2.1/jquery.min.js"></script>
+</head>
+
+<body>
+
+    <div id="botProfile">
+        <div class="avatar">
+    <img src="/static/openclipart-vectors-microphone-162207.svg" alt="SaucyBeats">
+</div>
+        <h1>SaucyBeats</h1>
+        <h3>Your Personal Music Chatbot</h3>
+
+        <div id="onlineStatus">
+            <span class="onlineDot"></span> Online
+        </div>
+    </div>
+
+    <div id="suggestions">
+        <p>Not sure what to ask? Try these!</p>
+
+        <button onclick="askQuestion('Who is the King of Pop?')">
+            King of Pop
+        </button>
+
+        <button onclick="askQuestion('What is your favorite Michael Jackson song?')">
+            Favorite MJ Song
+        </button>
+
+        <button onclick="askQuestion('What is your favorite band?')">
+            Favorite Band
+        </button>
+
+        <button onclick="askQuestion('Recommend a rock song')">
+            Recommend a Song
+        </button>
+
+        <button onclick="askQuestion('How do I make music?')">
+            Music Production
+        </button>
+
+        <button onclick="askQuestion('Can you dance?')">
+            Can You Dance?
+        </button>
+
+        <button onclick="askQuestion('Recommend a random song')">
+            🎲 Random Song
+        </button>
+    </div>
+
+    <div id="chatControls">
+
+        <button onclick="clearChat()">
+            🗑️ Clear Chat
+        </button>
+    </div>
+
+    <div id="chatbox">
+        <p class="botText">
+            <span>Hey! I'm SaucyBeats! Ask me about music, artists, song recommendations, or music production!</span>
+        </p>
+    </div>
+
+    <div id="userInput">
+        <input id="textInput" type="text" name="msg" placeholder="Message">
+        <input id="buttonInput" type="submit" value="Send">
+    </div>
+
+    <script>
+
+        var soundEnabled = true;
+        var audioContext;
+
+        var welcomeMessage = "Hey! I'm SaucyBeats! Ask me about music, artists, song recommendations, or music production!";
+
+        // Enable audio when the user interacts
+        function enableAudio() {
+            try {
+                if (!audioContext) {
+                    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                }
+
+                audioContext.resume().catch(function() {});
+            } catch (error) {
+                // Chat still works if audio is unsupported
+            }
+        }
+
+        // Play a short notification sound
+        function playSound() {
+            if (!soundEnabled || !audioContext) {
+                return;
+            }
+
+            try {
+                var oscillator = audioContext.createOscillator();
+                var volume = audioContext.createGain();
+
+                oscillator.connect(volume);
+                volume.connect(audioContext.destination);
+
+                oscillator.type = "sine";
+                oscillator.frequency.setValueAtTime(660, audioContext.currentTime);
+                oscillator.frequency.setValueAtTime(880, audioContext.currentTime + 0.08);
+
+                volume.gain.setValueAtTime(0.08, audioContext.currentTime);
+                volume.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.25);
+
+                oscillator.start();
+                oscillator.stop(audioContext.currentTime + 0.25);
+            } catch (error) {
+                // Continue without sound
+            }
+        }
+
+        // Clear the conversation
+        function clearChat() {
+            $("#chatbox").empty();
+
+            var welcome = $("<p class='botText'>")
+                .append($("<span>").text(welcomeMessage));
+
+            $("#chatbox").append(welcome);
+            $("#textInput").val("");
+            $("#textInput").focus();
+        }
+
+        // Send a suggested question
+        function askQuestion(question) {
+            $("#textInput").val(question);
+            getBotResponse();
+        }
+
+        // Send and receive messages
+        function getBotResponse() {
+            var rawText = $("#textInput").val().trim();
+
+            if (rawText === "") {
+                return;
+            }
+
+            if (soundEnabled) {
+                enableAudio();
+            }
+
+            var userHtml = $("<p class='userText'>")
+                .append($("<span>").text(rawText));
+
+            $("#textInput").val("");
+            $("#chatbox").append(userHtml);
+
+            // Animated typing indicator
+            var typing = $('<p class="botText"><span class="typingDots"><i></i><i></i><i></i></span></p>');
+
+            $("#chatbox").append(typing);
+
+            document.getElementById("userInput").scrollIntoView({
+                block: "start",
+                behavior: "smooth"
+            });
+
+            $.get("/get", { msg: rawText }).done(function(data) {
+
+                setTimeout(function() {
+
+                    // Ignore replies if the chat was cleared
+                    if (!document.contains(typing[0])) {
+                        return;
+                    }
+
+                    var botHtml = $("<p class='botText'>")
+                        .append($("<span>").text(data));
+
+                    typing.replaceWith(botHtml);
+
+                    playSound();
+
+                    document.getElementById("userInput").scrollIntoView({
+                        block: "start",
+                        behavior: "smooth"
+                    });
+
+                }, 1200);
+
+            }).fail(function() {
+                typing.text("Unable to connect. Please try again.");
+            });
+        }
+
+        // Send using the Enter key
+        $("#textInput").keypress(function(e) {
+            if (e.which == 13) {
+                getBotResponse();
+            }
+        });
+
+        // Send using the Send button
+        $("#buttonInput").click(function() {
+            getBotResponse();
+        });
+
+    </script>
+</body>
+</html>
